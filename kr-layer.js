@@ -132,7 +132,8 @@
     var dynamic = L.layerGroup().addTo(group);
     var onMap = false;
 
-    group.addLayer(L.polyline(ROUTE, { color: color, weight: 2, opacity: 0.8, dashArray: '6 5', interactive: false }));
+    /* 미국·호주와 같은 점선 한 줄만 그린다. 지나온 구간 실선은 11-16 대장님 지시로 뺐다 */
+    group.addLayer(L.polyline(ROUTE, { color: color, weight: 1.5, opacity: 0.9, dashArray: '4,4', interactive: false }));
     PORTS.forEach(function (p) {
       var m = L.circleMarker(p.latlng, { radius: 4, color: '#8AA4B5', weight: 1.5, fillColor: '#07141C', fillOpacity: 1 });
       m.bindTooltip(p.name, { className: 'vsl-tip', direction: p.dir });
@@ -142,12 +143,6 @@
     function update(aisJson) {
       dynamic.clearLayers();
       var list = ships(aisJson);
-      /* 지나온 구간은 가장 앞선 배까지 한 줄로 */
-      var lead = null;
-      list.forEach(function (s) {
-        if (!lead || s.pos.seg > lead.seg || (s.pos.seg === lead.seg && s.pos.t > lead.t)) lead = s.pos;
-      });
-      if (lead) dynamic.addLayer(L.polyline(traveled(lead), { color: color, weight: 3.5, interactive: false }));
       list.forEach(function (s) {
         var m = L.circleMarker([s.pos.lat, s.pos.lng], { radius: 7, color: '#DCE8EF', weight: 2, fillColor: color, fillOpacity: 1 });
         m.bindTooltip(esc(s.name) + (s.voyage ? ' ' + esc(s.voyage) : '')

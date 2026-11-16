@@ -345,3 +345,15 @@ html[data-cg-admin="1"] .cg-edit { display: inline-block; }
 .legend i.lg-au.lg-hollow{background:transparent}
 
 .cg-table .pocoa { margin: 0 0 0 6px; }
+
+/* ── 같은 배 묶음 줄 (11-16): '1 CNTR + 1 CNTR ▾' 를 누르면 선적별 줄이 아래에 펼쳐진다 ── */
+.cg-table tr[hidden] { display: none !important; }
+.cg-table tr.cg-grp { cursor: pointer; }
+.cg-table .cg-grp-qty {
+  color: var(--paper, #DCE8EF);
+  border-bottom: 1px dashed var(--fog, #8AA4B5);
+}
+.cg-table .cg-grp-arw { display: inline-block; margin-left: 6px; transition: transform .15s; }
+.cg-table tr.cg-grp-open .cg-grp-arw { transform: rotate(180deg); }
+.cg-table tr.cg-sub td { background: var(--well, #06121A); }
+.cg-table tr.cg-sub td:first-child { padding-left: 32px; border-left: 2px solid var(--line, #1E3A4C); }

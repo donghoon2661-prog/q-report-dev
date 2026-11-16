@@ -229,6 +229,34 @@
     return { auCount: count, auHtml: html };
   }
 
+  /* 같은 배(선박명+항차)에 실린 선적은 표에서 한 줄로 묶는다(11-16 대장님). PO·COA·부킹은 이어 붙이고
+     컨테이너 대수는 더한다. 일정 칸은 첫 선적(출항일 순) 값을 쓰고, 행 클릭은 첫 선적 상세를 연다.
+     선박명이나 항차가 없으면 묶지 않는다. */
+  function mergeSameShip(rows) {
+    var out = [], by = {};
+    rows.forEach(function (r) {
+      var key = (r.vessel && r.voyage) ? String(r.vessel).toUpperCase() + '|' + String(r.voyage).toUpperCase() : '';
+      var g = key ? by[key] : null;
+      if (!g) {
+        g = Object.assign({}, r, { po: (r.po || []).slice(), coa: (r.coa || []).slice(),
+                                   bookings: r.booking ? [r.booking] : [], subs: [r] });
+        if (key) by[key] = g;
+        out.push(g);
+        return;
+      }
+      g.subs.push(r);
+      g.po = g.po.concat(r.po || []);
+      (r.coa || []).forEach(function (c) { if (g.coa.indexOf(c) === -1) g.coa.push(c); });
+      if (r.booking) g.bookings.push(r.booking);
+      g.booking = g.bookings.join(', ');
+      g.bookingText = g.booking || '—';
+      var a = typeof g.cntrQty === 'number' ? g.cntrQty : 0, b = typeof r.cntrQty === 'number' ? r.cntrQty : 0;
+      g.cntrQty = (a + b) || null;
+      if (r.lastDataIso && (!g.lastDataIso || r.lastDataIso > g.lastDataIso)) g.lastDataIso = r.lastDataIso;
+    });
+    return out;
+  }
+
   /* 한국 영역 내용(DOM 접근 없음). 진행 중 표 + 도착 건 표. 0건이면 'kr' 필터일 때만 안내문 */
   function krContentFor(filter, aisJson, nowMs, opts) {
     var CG = getCountryGroups();
@@ -239,7 +267,7 @@
       return etdKey(a) < etdKey(b) ? -1 : (etdKey(a) > etdKey(b) ? 1 : 0);
     });
     if (!rows.length) return filter === 'kr' ? CG.renderEmpty('kr') : '';
-    var live = rows.filter(function (r) { return !r.arrived; });
+    var live = mergeSameShip(rows.filter(function (r) { return !r.arrived; }));
     /* 진행 중 건이 없어도 제목줄은 남기고, 도착 건은 그 아래에 붙인다 */
     var AL = getAisLayer(), KL = getKrLayer(), top = '';
     if (opts && opts.overview && AL && KL && live.length) {
@@ -959,6 +987,15 @@
         if (target.closest('tr.au-detail-row') || target.closest('button, a, input, select')) return;
         var tr = target.closest('tr');
         if (!tr || !el.contains(tr)) return;
+        /* 같은 배 묶음 줄: 선적별 줄을 펼치거나 접는다(상세는 선적별 줄을 눌러서 연다) */
+        var gid = tr.getAttribute('data-cg-grp');
+        if (gid) {
+          var open = !tr.classList.contains('cg-grp-open');
+          tr.classList.toggle('cg-grp-open', open);
+          el.querySelectorAll('tr[data-cg-parent="' + gid + '"]').forEach(function (s) { s.hidden = !open; });
+          if (!open) el.querySelectorAll('tr.au-detail-row').forEach(function (d) { d.parentNode.removeChild(d); });
+          return;
+        }
         var tbody = tr.parentNode;
         if (!tbody || (tbody.tagName || '').toUpperCase() !== 'TBODY') return;
         var trs = tbody.rows || tbody.getElementsByTagName('tr');
@@ -1095,6 +1132,7 @@
     detailHtml: detailHtml,
     buildAuLists: buildAuLists,
     auContentFor: auContentFor,
+    krContentFor: krContentFor,
     overviewHtml: overviewHtml,
     boundsPoints: boundsPoints,
     showAuDetail: showAuDetail,

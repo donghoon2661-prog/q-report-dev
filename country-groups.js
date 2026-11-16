@@ -517,7 +517,8 @@
       + '<th>CARRIER</th>'
       + '</tr>';
 
-    var body = list.map(function (r) {
+    /* 행 하나. trAttr: <tr> 속성 문자열, bkHtml: 둘째 줄(부킹·CNTR)을 바꿀 때(묶음 줄) */
+    function rowHtml(r, trAttr, bkHtml) {
       r = r || {};
 
       /* VESSEL — USA 표(#vtable)와 같은 클래스: nm(큰 컨덴스드) + vy(회색 작은 고정폭)
@@ -548,7 +549,7 @@
       var bkBits = [];
       if (r.booking) bkBits.push(esc(r.booking));
       if (qty != null) bkBits.push(qty + ' CNTR');
-      var bk = '<span class="bk">' + (bkBits.length ? bkBits.join(' · ') : '&nbsp;') + '</span>';
+      var bk = bkHtml || ('<span class="bk">' + (bkBits.length ? bkBits.join(' · ') : '&nbsp;') + '</span>');
 
       /* [17차] GATE IN / ETD · PKG — 정확히 두 줄(칸 <td> 에 inline
          white-space:nowrap, 각 줄 줄바꿈 금지). 첫 줄 IN: 행 모델의
@@ -608,13 +609,29 @@
           : '<span class="pa-na">—</span>')
         + editBtn + '</div>';
 
-      return '<tr data-cg-mbl="' + esc(r.mbl) + '">'
+      return '<tr' + trAttr + '>'
         + '<td><span class="nm">' + vesselName + '</span>' + voyage + poBit + coaBit + badge + bk + '</td>'
         + '<td data-l="GATE IN / ETD · PKG" style="white-space:nowrap">' + inLine + etdLine + '</td>'
         + '<td data-l="' + esc(lane.pod) + ' ETB / ETA">' + etbLine + etaLine + '</td>'
         + '<td data-l="' + esc(lane.pod) + ' OUT / RTN">' + outLine + retCell + '</td>'
         + '<td data-l="CARRIER"><span class="dt">' + esc(r.carrier || '—') + '</span></td>'
         + '</tr>';
+    }
+
+    /* 같은 배 묶음(r.subs, country-ui.js mergeSameShip): 둘째 줄은 '1 CNTR + 1 CNTR', 누르면 아래에 선적별 줄이
+       펼쳐진다(11-16 대장님). 선적별 줄은 숨겨 두고 누를 때만 보인다(country-ui.js 클릭 위임). */
+    var body = list.map(function (r, i) {
+      r = r || {};
+      if (!Array.isArray(r.subs) || r.subs.length < 2) return rowHtml(r, ' data-cg-mbl="' + esc(r.mbl) + '"', null);
+      var gid = lane.key + '-g' + i;
+      var parts = r.subs.map(function (s) {
+        return ((typeof s.cntrQty === 'number' && s.cntrQty >= 1) ? s.cntrQty : 1) + ' CNTR';
+      }).join(' + ');
+      var bkHtml = '<span class="bk"><span class="cg-grp-qty">' + esc(parts) + '</span><span class="cg-grp-arw">▾</span></span>';
+      return rowHtml(r, ' class="cg-grp" data-cg-grp="' + esc(gid) + '"', bkHtml)
+        + r.subs.map(function (s) {
+          return rowHtml(s, ' class="cg-sub" hidden data-cg-parent="' + esc(gid) + '" data-cg-mbl="' + esc(s.mbl) + '"', null);
+        }).join('');
     }).join('');
 
     return '<div class="cg-table-wrap"><table class="cg-table">'

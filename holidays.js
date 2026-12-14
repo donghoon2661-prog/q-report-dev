@@ -62,7 +62,7 @@ const HOLIDAYS = {
   /* ── 말레이시아 연방 공휴일 (Federal Holidays)
      출처: 말레이시아 총리부 공식 자료
      2026: HKA-2026.pdf 확정본
-     2027: 총리부 공식 발표 (2026년 8월 게시)
+     2027: 총리부 공식 발표 (2026년 8월 게시, FMM GI/15/2026으로 2026-12-14 대조: Maulidur Rasul·Deepavali 추가)
      * 이슬람력 기반 항목은 날짜 변동 가능           */
   MY: {
     /* 2026 */
@@ -91,8 +91,10 @@ const HOLIDAYS = {
     "2027-05-20": "Wesak Day",
     "2027-06-06": "Awal Muharram",          /* * */
     "2027-06-07": "Yang di-Pertuan Agong Birthday",
+    "2027-08-15": "Maulidur Rasul",
     "2027-08-31": "National Day",
     "2027-09-16": "Malaysia Day",
+    "2027-10-28": "Deepavali",              /* * */
     "2027-12-25": "Christmas Day"
   },
 

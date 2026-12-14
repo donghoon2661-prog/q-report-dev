@@ -108,8 +108,10 @@ function sortByETD(list){
 /* ---------- 날짜 포맷 ---------- */
 const MON3 = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const monAbbr = mm => MON3[parseInt(mm,10)-1] || mm;
-const fmtDT = s => !s ? "—" : monAbbr(s.slice(5,7))+"/"+s.slice(8,10)+" "+s.slice(11,16);
-const fmtD  = s => !s ? "—" : monAbbr(s.slice(5,7))+"/"+s.slice(8,10);
+/* 올해가 아닌 날짜에만 연도를 붙인다: "Jan/03 '27" (2026-12-14, 12월·1월이 섞이는 시기 구분용) */
+const yrTag = s => { const y = String(s||"").slice(0,4); return /^\d{4}$/.test(y) && +y !== new Date().getFullYear() ? " '" + y.slice(2) : ""; };
+const fmtDT = s => !s ? "—" : monAbbr(s.slice(5,7))+"/"+s.slice(8,10)+yrTag(s)+" "+s.slice(11,16);
+const fmtD  = s => !s ? "—" : monAbbr(s.slice(5,7))+"/"+s.slice(8,10)+yrTag(s);
 
 /* ---------- 시간대 변환 ---------- */
 function ago(ts){
@@ -138,7 +140,7 @@ function fmtSysTime(ts){
   const kst = new Date(d.getTime() + 9*3600000);
   const myt = new Date(d.getTime() + 8*3600000);
   const p = n => String(n).padStart(2,"0");
-  return `${monAbbr(p(kst.getUTCMonth()+1))}/${p(kst.getUTCDate())} ${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())} (${p(myt.getUTCHours())}:${p(myt.getUTCMinutes())})`;
+  return `${monAbbr(p(kst.getUTCMonth()+1))}/${p(kst.getUTCDate())}${yrTag(String(kst.getUTCFullYear()))} ${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())} (${p(myt.getUTCHours())}:${p(myt.getUTCMinutes())})`;
 }
 
 /* ---------- Cron ---------- */

@@ -54,12 +54,17 @@ function poKey(v){
   if(m) return +m[3] === 1 ? m[1] : m[1]+'-'+(+m[2]);
   return null;
 }
+/* 선적 PO 칸을 찾는 키: 규칙 키(poKey)가 없으면 PO 글자 그대로(EXT 같은 줄, 2026-12-14) */
+function poCellKey(v){ return poKey(v) || ('RAW-' + String(v||'').trim().toUpperCase().replace(/[^A-Z0-9-]/g,'')); }
 /* PO 칸 글자 -> {sheet, idx, grade}. grade = 그 섹터의 해소 안 된 탐지 중 가장 높은 등급(A>B>C), 없으면 null */
 function coaSectorOf(poText){
   const k = poKey(poText);
-  if(!k) return null;
+  /* 2026-12-14: 엑셀 PO 이름이 성적서와 규칙으로 안 이어지는 줄(예: FNG031205-EXT1 ↔ FNG-1020-01-1)은
+     동기화 도구가 섹터에 넣어 둔 ship_po(엑셀 PO 글자 그대로)로 찾는다. */
+  const raw = String(poText||'').trim().toUpperCase();
+  if(!k && !raw) return null;
   for(const sh of DATA.sheets){
-    const idx = sh.sectors.findIndex(x=>poKey(x.po)===k);
+    const idx = sh.sectors.findIndex(x=>(k && poKey(x.po)===k) || (x.ship_po && String(x.ship_po).trim().toUpperCase()===raw));
     if(idx < 0) continue;
     const pages = sh.sectors[idx].pages;
     const g = DATA.detections.filter(d=>d.sheet===sh.name && d.pages===pages && !d.resolved).map(d=>d.grade).sort()[0] || null;
@@ -606,7 +611,7 @@ function buildQuality(){
     const tr = document.querySelector('#vtbody tr[data-i="'+i+'"]');
     if(tr) tr.click(); else if(typeof showPO==='function') showPO(list[i], i);
     setTimeout(()=>{
-      const cell = document.querySelector('#popanel .pocell[data-pokey="'+poKey(po)+'"]');
+      const cell = document.querySelector('#popanel .pocell[data-pokey="'+poCellKey(po)+'"]');
       if(cell){ cell.click(); cell.scrollIntoView({block:'center', behavior:'smooth'}); }
     }, 350);
   }
@@ -640,7 +645,7 @@ function buildQuality(){
     }
     document.getElementById('mBody').innerHTML=h;
     const q2s = document.querySelector('#mBody .q2ship');
-    if(q2s) q2s.addEventListener('click', e=>{ e.preventDefault(); goShipment(sec.booking, sec.po); });
+    if(q2s) q2s.addEventListener('click', e=>{ e.preventDefault(); goShipment(sec.booking, sec.ship_po || sec.po); });
     coaPanelShow(sheet.pdf ? stem : null, sec.pages);
   }
 

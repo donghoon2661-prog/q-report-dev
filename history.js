@@ -20,7 +20,7 @@ function histBadgeLabel(d){
   if(d<=0){ const n=Math.abs(d); return n===0?"ON TIME":(n===1?"1 DAY EARLY":`${n} DAYS EARLY`); }
   return d===1?"1 DAY DELAY":`${d} DAYS DELAY`;
 }
-function histShortDate(s){ return s ? monAbbr(String(s).slice(5,7))+"/"+String(s).slice(8,10) : "—"; }
+function histShortDate(s){ return s ? monAbbr(String(s).slice(5,7))+"/"+String(s).slice(8,10)+yrTag(s) : "—"; }
 
 async function loadHistoryData(){
   if(histCache && (Date.now() - histCacheAt) < HIST_CACHE_TTL) return histCache;

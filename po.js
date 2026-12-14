@@ -389,7 +389,7 @@ function showPO(s,i){
       if(!v){ out += `<div class="pocell empty">—</div>`; continue; }
       const m = v.match(/^(\S+)\s*\(Container\s*(\d+)\s*of\s*(\d+)\)/i);
       const fn = poFolderName(v);
-      const pk = typeof poKey==="function" ? poKey(v) : null;
+      const pk = typeof poCellKey==="function" ? poCellKey(v) : null;
       const attr = (fn ? ` data-folder="${fn}" data-k="${k}"` : "")
                  + (pk ? ` data-pokey="${pk}"` : "");
       /* 사진 폴더가 실제로 있는지는 pCloud 목록을 받은 뒤 has-photo 를 붙인다 */

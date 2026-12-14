@@ -16,7 +16,7 @@ function origOf(bkg, field){
   return null;
 }
 const fmtAny = v => !v ? "\u2014"
-  : /[T ]\d\d:/.test(String(v)) ? fmtDT(v) : monAbbr(String(v).slice(5,7))+"/"+String(v).slice(8,10);
+  : /[T ]\d\d:/.test(String(v)) ? fmtDT(v) : monAbbr(String(v).slice(5,7))+"/"+String(v).slice(8,10)+yrTag(v);
 const tsLoose = v => { const a = TS(v); return a !== null ? a : (v ? TS(v + "T00:00:00") : null); };
 
 function dtCell(s, field){

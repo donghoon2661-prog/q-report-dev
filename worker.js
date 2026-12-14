@@ -444,7 +444,12 @@ function podEventAt(s, kw) {
 }
 
 const podDischargedAt = s => podEventAt(s, "DISCHARG");
-const emptyReturnedAt = s => podEventAt(s, "EMPTY CONTAINER RETURNED");
+/* 공컨 반납은 도착항이 아닌 근처 반납장에서 나기도 한다(LA 도착 → LONG BEACH 반납, 2026-12-14 확인).
+   "IMPORT EMPTY CONTAINER RETURNED"는 도착지 쪽 반납이라 장소와 상관없이 반납으로 본다. */
+function emptyReturnedAt(s) {
+  const imp = (s.events || []).find(e => String(e.status || "").toUpperCase().includes("IMPORT EMPTY CONTAINER RETURNED"));
+  return imp ? imp.at : podEventAt(s, "EMPTY CONTAINER RETURNED");
+}
 
 /* 기존 delayCompletedAt 정규화와 동일한 방식 */
 function evMs(at) {

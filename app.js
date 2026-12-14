@@ -202,7 +202,9 @@ function podEvAt(s, kw) {
   return hit ? hit.at : null;
 }
 function postArrival(s) {
-  const dis = podEvAt(s, "DISCHARG"), out = podEvAt(s, "GATE OUT"), rtn = podEvAt(s, "EMPTY CONTAINER RETURNED");
+  /* 공컨 반납은 근처 반납장(LA 도착 → LONG BEACH)에서도 난다: Import 반납은 장소와 상관없이 반납(worker emptyReturnedAt과 같음, 2026-12-14) */
+  const impRtn = (s.events || []).find(e => String(e.status || "").toUpperCase().includes("IMPORT EMPTY CONTAINER RETURNED"));
+  const dis = podEvAt(s, "DISCHARG"), out = podEvAt(s, "GATE OUT"), rtn = impRtn ? impRtn.at : podEvAt(s, "EMPTY CONTAINER RETURNED");
   const stage = rtn ? "returned" : out ? "out" : (dis || s.etaActual) ? "discharged"
               : s.podBerthingActual ? "berthed" : null;
   return { dis, out, rtn, stage };

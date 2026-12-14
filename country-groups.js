@@ -928,10 +928,58 @@
     return aisJson;
   }
 
+  /* [2026-12-14] 끝난 선적 숨기기 — 미국(HMM) 부킹과 같은 기준.
+     도착지 실제 이벤트로: 반납(RETURN_RE) +3일, 반납이 없으면 반출(GATE_OUT_RE)·하역(DISCH_RE) +17일
+     (worker.js deleteDueMs 의 POST_ARRIVAL_MAX_D 14 + DELETE_GRACE_D 3)이 지나면 표·지도에서 뺀다.
+     KV 데이터는 지우지 않는다(화면에서만). 따라오는 선적(일정 승계)은 자기 이벤트가 없으면 앞 선적을 따른다.
+     applyTracker 다음에 부른다(폰 tracker 이벤트가 traqo.events 로 합쳐진 뒤). 반환: 뺀 plan 키 배열. */
+  var CLOSE_AFTER_RETURN_D = 3, CLOSE_AFTER_ARRIVAL_D = 17;
+  function closeDueMs(plan) {
+    var lane = laneOfPlan(plan);
+    var tq = traqoOf(plan);
+    if (!lane || !tq || tq.inherited === true || !Array.isArray(tq.events)) return null;
+    var last = function (re) {
+      var best = null;
+      tq.events.forEach(function (ev) {
+        if (!ev || typeof ev !== 'object' || ev.kind !== 'equipment' || ev.isActual !== true) return;
+        if (ev.locode !== lane.locode) return;
+        var hay = String(ev.code == null ? '' : ev.code) + ' ' + String(ev.description == null ? '' : ev.description);
+        if (!re.test(hay)) return;
+        var t = typeof ev.date === 'string' ? Date.parse(ev.date) : NaN;
+        if (isFinite(t) && (best == null || t > best)) best = t;
+      });
+      return best;
+    };
+    var ret = last(RETURN_RE);
+    if (ret != null) return ret + CLOSE_AFTER_RETURN_D * 864e5;
+    var arr = last(GATE_OUT_RE);
+    if (arr == null) arr = last(DISCH_RE);
+    return arr != null ? arr + CLOSE_AFTER_ARRIVAL_D * 864e5 : null;
+  }
+  function dropClosed(aisJson, nowMs) {
+    var plans = aisJson && aisJson.plans && typeof aisJson.plans === 'object' ? aisJson.plans : null;
+    if (!plans) return [];
+    var now = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
+    var due = {};
+    Object.keys(plans).forEach(function (k) { due[k] = closeDueMs(plans[k] || {}); });
+    var gone = Object.keys(plans).filter(function (k) {
+      var d = due[k];
+      if (d == null) {   /* 자기 이벤트 없는 따라오는 선적 → 앞 선적(scheduleFrom) 기준 */
+        var from = plans[k] && plans[k].scheduleFrom;
+        d = from != null && Object.prototype.hasOwnProperty.call(due, from) ? due[from] : null;
+      }
+      return d != null && now >= d;
+    });
+    gone.forEach(function (k) { delete plans[k]; });
+    return gone;
+  }
+
   /* ───────────────────────── 공개 API ───────────────────────── */
 
   return {
     applyTracker: applyTracker,
+    dropClosed: dropClosed,
+    closeDueMs: closeDueMs,
     COUNTRIES: COUNTRIES,
     visible: visible,
     renderBar: renderBar,

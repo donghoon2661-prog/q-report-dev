@@ -1024,6 +1024,8 @@
       .then(function (json) {
         var CG0 = getCountryGroups();
         if (CG0 && typeof CG0.applyTracker === 'function') { try { CG0.applyTracker(json); } catch (e) { /* 원본 그대로 */ } }
+        /* 끝난 선적(반납+3일, 반출·하역+17일)은 표·지도에서 뺀다 — 2026-12-14 */
+        if (CG0 && typeof CG0.dropClosed === 'function') { try { CG0.dropClosed(json); } catch (e) { /* 원본 그대로 */ } }
         ais = json;
         renderAuLists();  /* 표만 갱신 — 지도 시점은 바꾸지 않는다 */
         if (mapCtl.controller && typeof mapCtl.controller.update === 'function') {

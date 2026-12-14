@@ -388,6 +388,14 @@ function initMap(data){
 
   /* 0.05도 이내 같은 위치 → 클러스터링 */
   const CLUSTER_D = 0.05;
+  /* 같은 배에 실린 부킹은 일정 추정 위치가 조금 달라도 한 마커로(2026-12-14 ONE HONOLULU 0232E 두 개로 보임).
+     환적항 출항(tsDepActual)이 끝난 부킹은 모선 선명+항차, 아직이면 피더 선명으로 본다. 출항 전은 묶지 않는다. */
+  const shipKey = s => {
+    if (!s) return '';
+    if (s.tsDepActual && s.vessel) return 'M:' + s.vessel + '|' + (s.voyage || '');
+    if (s.polDepActual && s.feeder) return 'F:' + s.feeder;
+    return '';
+  };
   const located = data.shipments.map((s, idx) => {
     const L2 = locate(s);
     if (!L2) return null;
@@ -404,7 +412,8 @@ function initMap(data){
       if (!located[j] || assigned[j]) continue;
       const dlat = Math.abs(located[i].lat - located[j].lat);
       const dlng = Math.abs(located[i].lng - located[j].lng);
-      if (dlat <= CLUSTER_D && dlng <= CLUSTER_D) { grp.push(j); assigned[j] = true; }
+      const sameShip = shipKey(located[i].s) && shipKey(located[i].s) === shipKey(located[j].s);
+      if (sameShip || (dlat <= CLUSTER_D && dlng <= CLUSTER_D)) { grp.push(j); assigned[j] = true; }
     }
     assigned[i] = true;
     clusters.push(grp);
@@ -432,7 +441,10 @@ function initMap(data){
       markers[idx] = m;
     } else {
       /* 클러스터 마커 — 숫자 표시 */
-      const vessels = grp.map(i => `${located[i].s.vessel} ${located[i].s.voyage}`).join('<br>');
+      const vessels = [...new Set(grp.map(i => `${located[i].s.vessel} ${located[i].s.voyage}`))].map(v => {
+        const n = grp.filter(i => `${located[i].s.vessel} ${located[i].s.voyage}` === v).length;
+        return n > 1 ? `${v} · ${n} shipments` : v;
+      }).join('<br>');
       const icon = L.divIcon({
         className: '',
         html: `<div style="width:28px;height:28px;border-radius:50%;background:#FF6B35;border:2px solid #FF6B35;opacity:${atPort?1:0.7};display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#07141C;line-height:1">${count}</div>`,

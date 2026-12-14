@@ -86,6 +86,22 @@
     [-34.073,151.325],[-34.016,151.259]
   ];
 
+  /* [2026-12-14] 동쪽 항로 — 싱가포르 환적 → 자바해·플로레스해·아라푸라해 → 토레스 해협 → 산호해 →
+     브리즈번 → 시드니(Hapag 등, 12-14 EUPHRATES 648S). 개략 좌표(육지를 피한 대표 지점).
+     어느 항로인지는 routeKeyOf(plan): plan.route('east'|'west')가 있으면 그것, 없으면 선사가 Hapag면 east. */
+  var ROUTE_EAST = [
+    [2.849,101.253],[2.3,101.75],[1.75,102.6],[1.25,103.55],[1.2,104.1],[1.25,104.45],
+    [0.5,105.3],[-1.0,106.9],[-2.6,108.4],[-4.3,110.3],[-5.3,112.5],[-5.9,114.6],
+    [-6.6,116.6],[-7.2,118.6],[-7.5,120.6],[-7.1,122.8],[-7.0,124.6],[-7.6,126.9],
+    [-8.4,128.6],[-9.2,131.0],[-9.9,134.0],[-10.4,137.5],[-10.5,140.6],[-10.55,141.6],
+    [-10.6,142.3],[-10.75,143.2],[-11.4,144.3],[-13.2,145.6],[-15.5,147.0],[-17.8,148.6],
+    [-20.0,150.5],[-22.3,152.6],[-24.5,153.6],[-26.2,153.75],[-27.1,153.55],[-27.37,153.17],
+    [-27.15,153.45],[-27.6,153.75],[-28.8,153.85],[-30.3,153.45],[-31.8,153.0],[-33.2,151.9],
+    [-33.85,151.4],[-34.016,151.259]
+  ];
+  var ROUTES = { west: null, east: ROUTE_EAST };   /* west 는 아래에서 ROUTE 로 채운다 */
+  var BRISBANE = { name: 'BRISBANE', latlng: [-27.38, 153.17], via: true };
+
   var PORTS = {
     klang:  { name: 'PORT KLANG', latlng: [3.0007, 101.3925] },
     melbourne: { name: 'MELBOURNE', latlng: [-37.81, 144.96], via: true }, /* 중간 기항지(ANL AAXS: 시드니보다 먼저) */
@@ -138,14 +154,27 @@
     return 2 * EARTH_R_NM * Math.asin(Math.min(1, Math.sqrt(h)));
   }
 
-  /* ROUTE 구간별 누적 거리(nm) 합과 전체 길이. { cum:[...], total } */
-  function routeCumulative() {
+  /* 항로(기본 ROUTE) 구간별 누적 거리(nm) 합과 전체 길이. { cum:[...], total } */
+  function routeCumulative(route) {
+    var R = route || ROUTE;
     var cum = [0], total = 0, i;
-    for (i = 0; i < ROUTE.length - 1; i++) {
-      total += havNm(ROUTE[i], ROUTE[i + 1]);
+    for (i = 0; i < R.length - 1; i++) {
+      total += havNm(R[i], R[i + 1]);
       cum.push(total);
     }
     return { cum: cum, total: total };
+  }
+
+  /* plan → 'east' | 'west'. plan.route 가 있으면 그 값, 없으면 Hapag-Lloyd(HLCU) 는 동쪽 항로 */
+  function routeKeyOf(plan) {
+    var r = plan && plan.route != null ? String(plan.route).trim().toLowerCase() : '';
+    if (r === 'east' || r === 'west') return r;
+    var c = plan && plan.carrier != null ? String(plan.carrier).toUpperCase() : '';
+    return /HAPAG|HLCU/.test(c) ? 'east' : 'west';
+  }
+  function routeOf(key) {
+    if (!ROUTES.west) ROUTES.west = ROUTE;
+    return ROUTES[key] || ROUTE;
   }
 
   /* ───────────────────────── 순수 함수 ───────────────────────── */
@@ -300,6 +329,7 @@
         name: plan.vessel != null ? String(plan.vessel) : (v && v.name != null ? String(v.name) : ''),
         voyage: plan.voyage != null ? String(plan.voyage) : '',
         mbl: plan.mbl != null ? String(plan.mbl) : String(mbl),
+        routeKey: routeKeyOf(plan),
         container: plan.container != null ? String(plan.container) : '',
         cntrQty: cntrQtyOf(plan),
         traqo: tq,
@@ -392,15 +422,16 @@
      누적 거리 비율(0~1, 하버사인 거리 합 기준)과 그 지점까지의 거리(nm, 정수).
      숫자가 아니면 null. 각 구간은 구간 중심 위도의 등장투영(equirectangular)
      평면에 사영해 최근접점을 구한 뒤, 거리는 하버사인으로 재계산한다. */
-  function routeProgress(lat, lng) {
+  function routeProgress(lat, lng, route) {
+    var ROUTE_ = route || ROUTE;
     if (!isNum(lat) || !isNum(lng)) return null;
-    if (!Array.isArray(ROUTE) || ROUTE.length < 2) return null;
-    var cumInfo = routeCumulative();
+    if (!Array.isArray(ROUTE_) || ROUTE_.length < 2) return null;
+    var cumInfo = routeCumulative(ROUTE_);
     if (!(cumInfo.total > 0)) return { frac: 0, distNm: 0 };
 
     var best = null, i;
-    for (i = 0; i < ROUTE.length - 1; i++) {
-      var A = ROUTE[i], B = ROUTE[i + 1];
+    for (i = 0; i < ROUTE_.length - 1; i++) {
+      var A = ROUTE_[i], B = ROUTE_[i + 1];
       var midLat = (A[0] + B[0]) / 2;
       var k = Math.cos(midLat * Math.PI / 180) || 1e-9;
       var ax = A[1] * k, ay = A[0];
@@ -433,7 +464,8 @@
     if (syd && havNm([m.lat, m.lng], syd) <= SYDNEY_ARRIVE_NM) {
       return { stage: 'arrived', frac: 1 };
     }
-    var rp = routeProgress(m.lat, m.lng);
+    var rk = m.routeKey || (m.shipments && m.shipments[0] && m.shipments[0].routeKey) || 'west';
+    var rp = routeProgress(m.lat, m.lng, routeOf(rk));
     return { stage: 'transit', frac: rp ? rp.frac : 0 };
   }
 
@@ -485,6 +517,7 @@
     var onMap = false;
 
     var baseReady = false;
+    var eastReady = false;   /* 동쪽 항로 선은 그 항로 선적이 있을 때만 한 번 그린다 */
     var shipMarkers = {}; /* mmsi → 배(그룹) circleMarker (update() 재사용 대상) */
 
     /* 항로 폴리라인 + 항구 마커. 딱 한 번만 만든다.
@@ -560,9 +593,19 @@
     function update(aisJson) {
       ensureBase();
       /* 이 레이어는 시드니 항로만 — 부산행은 kr-layer.js 가 그린다 */
-      var groups = groupByVessel(buildModels(aisJson).filter(function (m) {
+      var models = buildModels(aisJson).filter(function (m) {
         return String(m.pod == null ? '' : m.pod).toUpperCase().indexOf('BUSAN') === -1;
-      }));
+      });
+      if (!eastReady && models.some(function (m) { return m.routeKey === 'east'; })) {
+        group.addLayer(L.polyline(ROUTE_EAST, {
+          color: theme === 'light' ? LINE_COLOR_LIGHT : LINE_COLOR, weight: 1.5, opacity: 0.9, dashArray: '4,4', interactive: false
+        }));
+        var bm = L.circleMarker(BRISBANE.latlng, { radius: 4, color: '#8AA4B5', weight: 1.5, fillColor: '#07141C', fillOpacity: 1 });
+        bm.bindTooltip(BRISBANE.name, { className: 'vsl-tip', direction: 'top' });
+        group.addLayer(bm);
+        eastReady = true;
+      }
+      var groups = groupByVessel(models);
       var seen = {};
 
       /* [14차 수정] 루프 변수가 바깥 Leaflet layerGroup(group)을 가려
@@ -624,6 +667,8 @@
 
   return {
     ROUTE: ROUTE,
+    ROUTE_EAST: ROUTE_EAST,
+    routeKeyOf: routeKeyOf,
     PORTS: PORTS,
     create: create,
     parseAisTime: parseAisTime,

@@ -929,7 +929,7 @@
   }
 
   /* [2026-12-14] 끝난 선적 숨기기 — 미국(HMM) 부킹과 같은 기준.
-     도착지 실제 이벤트로: 반납(RETURN_RE) +3일, 반납이 없으면 반출(GATE_OUT_RE)·하역(DISCH_RE) +17일
+     도착지 실제 이벤트로: 반납(RETURN_RE) +3일, 반납이 없으면 반출(GATE_OUT_RE)·하역(DISCH_RE)·선박 도착(ARRI) +17일
      (worker.js deleteDueMs 의 POST_ARRIVAL_MAX_D 14 + DELETE_GRACE_D 3)이 지나면 표·지도에서 뺀다.
      KV 데이터는 지우지 않는다(화면에서만). 따라오는 선적(일정 승계)은 자기 이벤트가 없으면 앞 선적을 따른다.
      applyTracker 다음에 부른다(폰 tracker 이벤트가 traqo.events 로 합쳐진 뒤). 반환: 뺀 plan 키 배열. */
@@ -938,10 +938,10 @@
     var lane = laneOfPlan(plan);
     var tq = traqoOf(plan);
     if (!lane || !tq || tq.inherited === true || !Array.isArray(tq.events)) return null;
-    var last = function (re) {
+    var last = function (re, kind) {
       var best = null;
       tq.events.forEach(function (ev) {
-        if (!ev || typeof ev !== 'object' || ev.kind !== 'equipment' || ev.isActual !== true) return;
+        if (!ev || typeof ev !== 'object' || ev.kind !== (kind || 'equipment') || ev.isActual !== true) return;
         if (ev.locode !== lane.locode) return;
         var hay = String(ev.code == null ? '' : ev.code) + ' ' + String(ev.description == null ? '' : ev.description);
         if (!re.test(hay)) return;
@@ -954,6 +954,8 @@
     if (ret != null) return ret + CLOSE_AFTER_RETURN_D * 864e5;
     var arr = last(GATE_OUT_RE);
     if (arr == null) arr = last(DISCH_RE);
+    /* Sinokor 등은 도착지 하역·반출 없이 선박 도착(ARRI, transport)만 준다 → 실제 도착 +17일 */
+    if (arr == null) arr = last(/^ARRI\b/, 'transport');
     return arr != null ? arr + CLOSE_AFTER_ARRIVAL_D * 864e5 : null;
   }
   function dropClosed(aisJson, nowMs) {

@@ -1067,6 +1067,12 @@
     return out;
   }
 
+  /* HISTORY 탭용 해외 완료 선적(country-groups.js closedHistory) */
+  function getClosedHistory() {
+    var CG = (typeof window !== 'undefined') ? window.CountryGroups : null;
+    return CG && typeof CG.closedHistory === 'function' ? CG.closedHistory(ais) : [];
+  }
+
   /* 테마(data-theme) 변경 감지 → 컨트롤러를 새 테마로 다시 만든다 */
   function watchTheme() {
     if (typeof MutationObserver === 'undefined') return;
@@ -1140,6 +1146,7 @@
     showAuDetail: showAuDetail,
     refresh: refresh,
     getPlans: getPlans,
+    getClosedHistory: getClosedHistory,
     openCoaOriginal: openCoaOriginal,
     init: init
   };

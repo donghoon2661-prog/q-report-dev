@@ -921,7 +921,10 @@
       /* 표의 ETA 칸은 plan.eta(시드니 현지)를 쓰므로 폰 ETA 로 바꾼다. 일정이 자기 값이 되면 follows 표시는 뺀다. */
       if (trkEta) {
         var loc = fmtIsoLocal(trkEta, lane ? lane.locode : SYD_LOCODE);
-        if (loc) plan.eta = loc;
+        if (loc) {
+          if (plan.etaSched === undefined) plan.etaSched = plan.eta || '';   /* HISTORY 지연 계산용 원래 예정일 */
+          plan.eta = loc;
+        }
       }
       if (atd || trkEta) { plan.scheduleInherited = false; plan.scheduleFrom = null; plan.scheduleFromBooking = null; }
     });
@@ -972,14 +975,46 @@
       }
       return d != null && now >= d;
     });
-    gone.forEach(function (k) { delete plans[k]; });
+    /* 표·지도에서는 빼고 aisJson.closed 로 옮긴다 → HISTORY 탭이 읽는다(2026-12-15, closedHistory) */
+    if (gone.length && (!aisJson.closed || typeof aisJson.closed !== 'object')) aisJson.closed = {};
+    gone.forEach(function (k) { aisJson.closed[k] = plans[k]; delete plans[k]; });
     return gone;
+  }
+
+  /* HISTORY 탭용 해외 완료 선적. 도착 완료로 등록한 건(plan.arrived) + dropClosed 가 옮긴 건(closed).
+     날짜는 현지 날짜(YYYY-MM-DD). 실제 출항·도착은 추적 이벤트 우선, 예정은 planEtd/planEta → 원래 등록 일정.
+     실제 도착을 모르면 넣지 않는다. 반환 행의 글자는 이스케이프하지 않은 원본이다. */
+  function closedHistory(aisJson) {
+    var s = aisJson && typeof aisJson === 'object' ? aisJson : {};
+    var out = [];
+    var day = function (v) { return /^\d{4}-\d{2}-\d{2}/.test(String(v == null ? '' : v)) ? String(v).slice(0, 10) : ''; };
+    var add = function (p, key, closed) {
+      if (!p || typeof p !== 'object') return;
+      var lane = laneOfPlan(p);
+      if (!lane || (!closed && p.arrived !== true)) return;
+      var tq = traqoOf(p) || {};
+      var dep = (tq.atdUtc && day(fmtIsoLocal(tq.atdUtc, PKG_LOCODE))) || '';
+      var arr = (tq.ataUtc && day(fmtIsoLocal(tq.ataUtc, lane.locode))) || '';
+      if (!arr && p.arrived === true) arr = day(p.eta);
+      if (!dep) dep = day(p.etd);
+      if (!dep || !arr) return;
+      out.push({
+        lane: lane.key, vessel: String(p.vessel || ''), voyage: String(p.voyage || ''),
+        booking: String(p.booking || p.mbl || key), pol: String(p.pol || ''), pod: String(p.pod || ''),
+        planEtd: day(p.planEtd) || day(p.etd), planEta: day(p.planEta) || day(p.etaSched) || (p.arrived === true ? '' : day(p.eta)),
+        dep: dep, arr: arr, coa: coaSheets(p)
+      });
+    };
+    Object.keys(s.plans || {}).forEach(function (k) { add(s.plans[k], k, false); });
+    Object.keys(s.closed || {}).forEach(function (k) { add(s.closed[k], k, true); });
+    return out;
   }
 
   /* ───────────────────────── 공개 API ───────────────────────── */
 
   return {
     applyTracker: applyTracker,
+    closedHistory: closedHistory,
     dropClosed: dropClosed,
     closeDueMs: closeDueMs,
     COUNTRIES: COUNTRIES,

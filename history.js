@@ -55,7 +55,7 @@ function histMonthLabel(ym){
 }
 
 /* ---------- 국가 필터 (2026-11-09) ----------
-   미국: /delayhistory 기록. 한국: /ais 의 도착 등록 선적(plan.arrived).
+   미국: /delayhistory 기록. 한국·호주: /ais 의 도착 등록 선적(plan.arrived)과 끝나서 표에서 빠진 선적(closed).
    ALL 의 월 카드·상세는 합치고, 평균 지표는 미국 기준 그대로 둔다(운송 기간이 달라 섞지 않는다). */
 let histFilter = "all";
 
@@ -69,22 +69,20 @@ function histDayDiff(a, b){
   return isFinite(d) ? d : null;
 }
 
-function krHistoryData(){
-  const plans = (window.CountryUI && typeof CountryUI.getPlans === "function") ? CountryUI.getPlans() : {};
+/* 해외(한국·호주) 완료 선적 → 출항 월별. lane: "kr" | "au" */
+function laneHistoryData(lane){
+  const list = (window.CountryUI && typeof CountryUI.getClosedHistory === "function") ? CountryUI.getClosedHistory() : [];
   const out = {};
-  Object.values(plans).forEach(p=>{
-    if(p.arrived !== true || String(p.pod||"").toUpperCase().indexOf("BUSAN") === -1) return;
-    const etd = String(p.etd||"").slice(0,10), eta = String(p.eta||"").slice(0,10);
-    if(!etd) return;
-    (out[etd.slice(0,7)] = out[etd.slice(0,7)] || []).push({
-      country: "KR",
-      vessel: histEsc([p.vessel, p.voyage].filter(Boolean).join(" ")),
-      booking: histEsc(p.booking || p.mbl),
-      pol: histEsc(p.pol), pod: histEsc(p.pod),
-      polDep: p.planEtd || "", polDepActualDate: etd,
-      planEta: p.planEta || "", actualEta: eta, podBerthingAt: eta,
-      delayDays: histDayDiff(p.planEta, eta),
-      coa: Array.isArray(p.coa) ? p.coa : []
+  list.filter(r=>r.lane===lane).forEach(r=>{
+    (out[r.dep.slice(0,7)] = out[r.dep.slice(0,7)] || []).push({
+      country: lane.toUpperCase(),
+      vessel: histEsc([r.vessel, r.voyage].filter(Boolean).join(" ")),
+      booking: histEsc(r.booking),
+      pol: histEsc(r.pol), pod: histEsc(r.pod),
+      polDep: r.planEtd, polDepActualDate: r.dep,
+      planEta: r.planEta, actualEta: r.arr, podBerthingAt: r.arr,
+      delayDays: histDayDiff(r.planEta, r.arr),
+      coa: r.coa
     });
   });
   return out;
@@ -92,12 +90,12 @@ function krHistoryData(){
 
 /* 지금 필터의 월별 기록 */
 function histView(usa){
-  const kr = krHistoryData();
+  const kr = laneHistoryData("kr"), au = laneHistoryData("au");
   if(histFilter === "usa") return usa;
   if(histFilter === "kr") return kr;
-  if(histFilter === "au") return {};
+  if(histFilter === "au") return au;
   const all = {};
-  [usa, kr].forEach(src=>Object.keys(src).forEach(k=>{ all[k] = (all[k]||[]).concat(src[k]); }));
+  [usa, kr, au].forEach(src=>Object.keys(src).forEach(k=>{ all[k] = (all[k]||[]).concat(src[k]); }));
   return all;
 }
 
@@ -268,7 +266,7 @@ function renderHistoryDetail(monthKey){
   tbody.querySelectorAll(".vbkg[data-bkg]").forEach(b=>
     b.addEventListener("click",()=>openHistPhotos(b.dataset.bkg)));
 
-  /* 한국 건은 구간별 지연 기록이 없어 팝업을 열지 않는다 */
+  /* 해외 건은 구간별 지연 기록이 없어 팝업을 열지 않는다 */
   tbody.querySelectorAll(".hist-badge").forEach(b=>{
     const rec = recs[parseInt(b.dataset.idx,10)];
     if(rec.country) return;
